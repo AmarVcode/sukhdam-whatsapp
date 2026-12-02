@@ -7,6 +7,7 @@ const path = require('node:path');
 const { CompactVectorStore } = require('../src/vectorStore');
 const { StateStore, isWithinSchedule } = require('../src/stateStore');
 const { extractLeadSignals, buildSystemPrompt, buildFallbackReply } = require('../src/salesAgent');
+const { isIgnoredJid, isDirectUserMessage } = require('../src/whatsappService');
 const { createApp } = require('../src/server');
 
 const CATALOG_PATH = path.resolve(__dirname, '../data/catalog.json');
@@ -215,4 +216,30 @@ test('Express API serves health, state, toggle, and schedule endpoints under 400
   } finally {
     server.close();
   }
+});
+
+test('Group, broadcast, newsletter, and participant messages are strictly ignored', () => {
+  assert.equal(isIgnoredJid('120363022222222@g.us'), true);
+  assert.equal(isIgnoredJid('status@broadcast'), true);
+  assert.equal(isIgnoredJid('12345@newsletter'), true);
+  assert.equal(isIgnoredJid('919309493547@s.whatsapp.net'), false);
+
+  assert.equal(
+    isDirectUserMessage({ key: { remoteJid: '120363022222222@g.us', fromMe: false } }),
+    false
+  );
+  assert.equal(
+    isDirectUserMessage({
+      key: { remoteJid: '919309493547@s.whatsapp.net', participant: '919000000001@s.whatsapp.net', fromMe: false },
+    }),
+    false
+  );
+  assert.equal(
+    isDirectUserMessage({ key: { remoteJid: '919309493547@s.whatsapp.net', fromMe: true } }),
+    false
+  );
+  assert.equal(
+    isDirectUserMessage({ key: { remoteJid: '919309493547@s.whatsapp.net', fromMe: false } }),
+    true
+  );
 });

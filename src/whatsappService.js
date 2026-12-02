@@ -11,6 +11,21 @@ const {
   Browsers,
 } = require('@whiskeysockets/baileys');
 
+function isIgnoredJid(jid) {
+  if (!jid || typeof jid !== 'string') return true;
+  if (jid.endsWith('@g.us')) return true;
+  if (jid === 'status@broadcast' || jid.endsWith('@broadcast')) return true;
+  if (jid.endsWith('@newsletter') || jid.endsWith('@call')) return true;
+  return !(jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'));
+}
+
+function isDirectUserMessage(msg) {
+  const key = msg?.key;
+  if (!key || key.fromMe) return false;
+  if (key.participant) return false; // Group / community participant message
+  return !isIgnoredJid(key.remoteJid);
+}
+
 function extractTextFromMessage(msg) {
   const m = msg?.message;
   if (!m) return '';
@@ -98,8 +113,7 @@ class WhatsAppService extends EventEmitter {
         syncFullHistory: false,
         markOnlineOnConnect: false,
         generateHighQualityLinkPreview: false,
-        shouldIgnoreJid: (jid) =>
-          !jid || jid.endsWith('@g.us') || jid === 'status@broadcast' || jid.endsWith('@newsletter'),
+        shouldIgnoreJid: isIgnoredJid,
       });
 
       this.sock = sock;
@@ -194,9 +208,8 @@ class WhatsAppService extends EventEmitter {
   }
 
   enqueueIncomingMessage(msg) {
-    const jid = msg?.key?.remoteJid;
-    if (!jid || msg.key.fromMe) return;
-    if (jid.endsWith('@g.us') || jid === 'status@broadcast' || jid.endsWith('@newsletter')) return;
+    if (!isDirectUserMessage(msg)) return;
+    const jid = msg.key.remoteJid;
 
     const prev = this.jidQueues.get(jid) || Promise.resolve();
     const next = prev
@@ -213,6 +226,7 @@ class WhatsAppService extends EventEmitter {
   }
 
   async handleIncomingMessage(msg) {
+    if (!isDirectUserMessage(msg)) return;
     const jid = msg.key.remoteJid;
     const text = extractTextFromMessage(msg).trim();
     if (!text) return;
@@ -319,4 +333,9 @@ class WhatsAppService extends EventEmitter {
   }
 }
 
-module.exports = { WhatsAppService, extractTextFromMessage };
+module.exports = {
+  WhatsAppService,
+  extractTextFromMessage,
+  isIgnoredJid,
+  isDirectUserMessage,
+};
