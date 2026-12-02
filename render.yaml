@@ -18,6 +18,6 @@ services:
       - key: BROCHURE_URL
         value: https://fonestand.com/brouchure.pdf
       - key: PRICE_LIST_URL
-        value: https://fonestand.com/pric-list.pdf
+        value: https://fonestand.com/price-list.pdf
       - key: BOT_TIMEZONE
         value: Asia/Kolkata

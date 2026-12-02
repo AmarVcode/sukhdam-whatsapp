@@ -8,7 +8,7 @@ Lightweight, Render-ready (< 400 MB) WhatsApp sales assistant for **Fonestand** 
 - **Custom Start / Stop Schedule**: Configure active hours (`Start Time`, `Stop Time`, `Timezone`, `Active Days`) including overnight windows and an optional off-hours auto-reply.
 - **Groq API + Compact Vector Store**:
   - 58 indexed documents covering all 50 catalog stand models, specs, MOQs, box types (**Normal Single-Color Box** & **Special Four-Color Box**), branding options, and FAQs stored in `data/vectors.json` (~190 KB).
-  - Delivers `https://fonestand.com/pric-list.pdf` for price list inquiries and `https://fonestand.com/brouchure.pdf` for brochure inquiries.
+  - Delivers `https://fonestand.com/price-list.pdf` for price list inquiries and `https://fonestand.com/brouchure.pdf` for brochure inquiries.
   - Keeps only a small bounded in-memory LRU window (max 30 active chats, 2h TTL) to avoid extra RAM/disk usage.
 - **Under 400 MB Render Footprint**: Pure Node.js + Baileys + compact TF-IDF/feature-hashed vector search (no Chromium, no PyTorch/Transformers).
 

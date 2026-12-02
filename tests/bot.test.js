@@ -146,7 +146,7 @@ test('extractLeadSignals captures SKU, quantity, box type, box branding, and PDF
     lead: { interestedProducts: [], messages: [{ role: 'user', content: 'I want a sample' }] },
     retrievedDocs: [],
     settings: {
-      priceListUrl: 'https://fonestand.com/pric-list.pdf',
+      priceListUrl: 'https://fonestand.com/price-list.pdf',
       brochureUrl: 'https://fonestand.com/brouchure.pdf',
     },
     askedSample: true,
@@ -161,7 +161,7 @@ test('extractLeadSignals captures SKU, quantity, box type, box branding, and PDF
   const prompt = buildSystemPrompt({
     settings: {
       websiteUrl: 'https://fonestand.com',
-      priceListUrl: 'https://fonestand.com/pric-list.pdf',
+      priceListUrl: 'https://fonestand.com/price-list.pdf',
       brochureUrl: 'https://fonestand.com/brouchure.pdf',
     },
     lead: { interestedProducts: ['M501'] },
@@ -175,7 +175,7 @@ test('extractLeadSignals captures SKU, quantity, box type, box branding, and PDF
     lead: { interestedProducts: ['M501'], messages: [{ role: 'user', content: 'Is M501 available in stock?' }] },
     retrievedDocs: [],
     settings: {
-      priceListUrl: 'https://fonestand.com/pric-list.pdf',
+      priceListUrl: 'https://fonestand.com/price-list.pdf',
       brochureUrl: 'https://fonestand.com/brouchure.pdf',
     },
     askedAvailability: true,

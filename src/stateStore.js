@@ -137,7 +137,13 @@ class StateStore {
     if (fs.existsSync(this.stateFile)) {
       try {
         const saved = JSON.parse(fs.readFileSync(this.stateFile, 'utf8'));
-        this.settings = { ...this.settings, ...saved };
+        this.settings = {
+          ...this.settings,
+          ...saved,
+          brochureUrl: config.brochureUrl,
+          priceListUrl: config.priceListUrl,
+          websiteUrl: config.websiteUrl,
+        };
       } catch {
         // Keep defaults if corrupted
       }
