@@ -125,6 +125,16 @@ test('extractLeadSignals captures SKU, quantity, box type, box branding, and PDF
   const s3 = extractLeadSignals('Is M501 available in ready stock?');
   assert.equal(s3.askedAvailability, true);
 
+  const s4 = extractLeadSignals('I am a reseller buying periodically, and I am a first time buyer');
+  assert.equal(s4.buyerType, 'Reseller');
+  assert.equal(s4.buyingFrequency, 'Periodic / Recurring Buyer');
+  assert.equal(s4.firstTimeBuyer, 'Yes');
+
+  const s5 = extractLeadSignals('We are an Original Equipment Manufacturer, one-time buyer, ordered before');
+  assert.equal(s5.buyerType, 'OEM (Original Equipment Manufacturer)');
+  assert.equal(s5.buyingFrequency, 'One-Time Buyer');
+  assert.equal(s5.firstTimeBuyer, 'No');
+
   const prompt = buildSystemPrompt({
     settings: {
       websiteUrl: 'https://fonestand.com',

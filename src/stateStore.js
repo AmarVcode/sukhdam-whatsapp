@@ -242,6 +242,9 @@ class StateStore {
         boxType: null,
         boxBranding: null,
         standBranding: null,
+        buyerType: null,
+        buyingFrequency: null,
+        firstTimeBuyer: null,
         lastPromptedFor: null,
         messages: [],
         updatedAt: now,
@@ -275,7 +278,15 @@ class StateStore {
       const merged = new Set([...(chat.interestedProducts || []), ...updates.interestedProducts]);
       chat.interestedProducts = Array.from(merged).slice(0, 6);
     }
-    for (const field of ['quantity', 'boxType', 'boxBranding', 'standBranding']) {
+    for (const field of [
+      'quantity',
+      'boxType',
+      'boxBranding',
+      'standBranding',
+      'buyerType',
+      'buyingFrequency',
+      'firstTimeBuyer',
+    ]) {
       if (updates[field] !== undefined && updates[field] !== null) {
         chat[field] = updates[field];
       }
