@@ -12,8 +12,10 @@ const WEEKDAY_MAP = {
   Sat: 6,
 };
 
-const MAX_LEADS = 200;
-const MAX_HISTORY_PER_LEAD = 14;
+// Keep active chat memory bounded for <400MB Render hosting
+const MAX_ACTIVE_CHATS = 30;
+const MAX_HISTORY_PER_CHAT = 8;
+const CHAT_TTL_MS = 2 * 60 * 60 * 1000;
 
 function parseTimeToMinutes(hhmm) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
@@ -93,7 +95,6 @@ function isWithinSchedule(settings, now = new Date()) {
   if (startMin < stopMin) {
     inWindow = zoned.minutesOfDay >= startMin && zoned.minutesOfDay < stopMin;
   } else {
-    // Overnight schedule, e.g., 22:00 -> 06:00
     inWindow = zoned.minutesOfDay >= startMin || zoned.minutesOfDay < stopMin;
   }
 
@@ -110,8 +111,6 @@ class StateStore {
   constructor(dataDir) {
     this.dataDir = dataDir;
     this.stateFile = path.join(dataDir, 'runtime-state.json');
-    this.leadsFile = path.join(dataDir, 'leads.json');
-    this.logs = [];
 
     this.settings = {
       botEnabled: true,
@@ -128,7 +127,8 @@ class StateStore {
         'Thanks for messaging Fonestand! Our automated sales desk is currently offline. Please share your requirement and our team will reply during working hours, or visit https://fonestand.com.',
     };
 
-    this.leads = {};
+    // Ephemeral bounded LRU cache for active conversation turns only
+    this.activeChats = new Map();
     this.load();
   }
 
@@ -142,30 +142,11 @@ class StateStore {
         // Keep defaults if corrupted
       }
     }
-    if (fs.existsSync(this.leadsFile)) {
-      try {
-        this.leads = JSON.parse(fs.readFileSync(this.leadsFile, 'utf8')) || {};
-      } catch {
-        this.leads = {};
-      }
-    }
   }
 
   saveSettings() {
     fs.mkdirSync(this.dataDir, { recursive: true });
     fs.writeFileSync(this.stateFile, JSON.stringify(this.settings, null, 2), 'utf8');
-  }
-
-  saveLeads() {
-    fs.mkdirSync(this.dataDir, { recursive: true });
-    const keys = Object.keys(this.leads);
-    if (keys.length > MAX_LEADS) {
-      keys
-        .sort((a, b) => (this.leads[a].updatedAt || 0) - (this.leads[b].updatedAt || 0))
-        .slice(0, keys.length - MAX_LEADS)
-        .forEach((k) => delete this.leads[k]);
-    }
-    fs.writeFileSync(this.leadsFile, JSON.stringify(this.leads, null, 2), 'utf8');
   }
 
   updateSettings(patch) {
@@ -185,12 +166,6 @@ class StateStore {
       next.activeDays = patch.activeDays
         .map(Number)
         .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
-    }
-    if (typeof patch.brochureUrl === 'string' && patch.brochureUrl.trim()) {
-      next.brochureUrl = patch.brochureUrl.trim();
-    }
-    if (typeof patch.priceListUrl === 'string' && patch.priceListUrl.trim()) {
-      next.priceListUrl = patch.priceListUrl.trim();
     }
     if (typeof patch.offHoursReplyEnabled === 'boolean') {
       next.offHoursReplyEnabled = patch.offHoursReplyEnabled;
@@ -238,92 +213,80 @@ class StateStore {
     };
   }
 
+  pruneExpiredChats(now = Date.now()) {
+    for (const [jid, chat] of this.activeChats.entries()) {
+      if (now - chat.updatedAt > CHAT_TTL_MS) {
+        this.activeChats.delete(jid);
+      }
+    }
+    while (this.activeChats.size > MAX_ACTIVE_CHATS) {
+      const oldestKey = this.activeChats.keys().next().value;
+      this.activeChats.delete(oldestKey);
+    }
+  }
+
   getOrCreateLead(jid, name = '') {
-    if (!this.leads[jid]) {
-      const phone = String(jid).split('@')[0].split(':')[0];
-      this.leads[jid] = {
+    const now = Date.now();
+    let chat = this.activeChats.get(jid);
+    if (chat && now - chat.updatedAt > CHAT_TTL_MS) {
+      this.activeChats.delete(jid);
+      chat = null;
+    }
+
+    if (!chat) {
+      chat = {
         jid,
-        phone,
         name: name || '',
         interestedProducts: [],
         quantity: null,
         boxType: null,
         boxBranding: null,
         standBranding: null,
-        requestedBrochure: false,
-        requestedPriceList: false,
+        lastPromptedFor: null,
         messages: [],
-        updatedAt: Date.now(),
+        updatedAt: now,
       };
-    } else if (name && !this.leads[jid].name) {
-      this.leads[jid].name = name;
+      this.activeChats.set(jid, chat);
+      this.pruneExpiredChats(now);
+    } else {
+      if (name && !chat.name) chat.name = name;
+      // Refresh LRU insertion order
+      this.activeChats.delete(jid);
+      chat.updatedAt = now;
+      this.activeChats.set(jid, chat);
     }
-    return this.leads[jid];
+
+    return chat;
   }
 
   appendMessage(jid, role, content, name = '') {
-    const lead = this.getOrCreateLead(jid, name);
-    lead.messages.push({ role, content, ts: Date.now() });
-    if (lead.messages.length > MAX_HISTORY_PER_LEAD) {
-      lead.messages = lead.messages.slice(-MAX_HISTORY_PER_LEAD);
+    const chat = this.getOrCreateLead(jid, name);
+    chat.messages.push({ role, content });
+    if (chat.messages.length > MAX_HISTORY_PER_CHAT) {
+      chat.messages = chat.messages.slice(-MAX_HISTORY_PER_CHAT);
     }
-    lead.updatedAt = Date.now();
-    this.saveLeads();
-    return lead;
+    chat.updatedAt = Date.now();
+    return chat;
   }
 
   updateLeadFields(jid, updates) {
-    const lead = this.getOrCreateLead(jid);
+    const chat = this.getOrCreateLead(jid);
     if (Array.isArray(updates.interestedProducts) && updates.interestedProducts.length > 0) {
-      const merged = new Set([...(lead.interestedProducts || []), ...updates.interestedProducts]);
-      lead.interestedProducts = Array.from(merged).slice(0, 8);
+      const merged = new Set([...(chat.interestedProducts || []), ...updates.interestedProducts]);
+      chat.interestedProducts = Array.from(merged).slice(0, 6);
     }
     for (const field of ['quantity', 'boxType', 'boxBranding', 'standBranding']) {
       if (updates[field] !== undefined && updates[field] !== null) {
-        lead[field] = updates[field];
+        chat[field] = updates[field];
       }
     }
-    if (updates.requestedBrochure) lead.requestedBrochure = true;
-    if (updates.requestedPriceList) lead.requestedPriceList = true;
-    lead.updatedAt = Date.now();
-    this.saveLeads();
-    return lead;
+    chat.updatedAt = Date.now();
+    return chat;
   }
 
-  resetLead(jid) {
-    delete this.leads[jid];
-    this.saveLeads();
-  }
-
-  listLeads() {
-    return Object.values(this.leads)
-      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-      .map((l) => ({
-        jid: l.jid,
-        phone: l.phone,
-        name: l.name || l.phone,
-        interestedProducts: l.interestedProducts || [],
-        quantity: l.quantity,
-        boxType: l.boxType,
-        boxBranding: l.boxBranding,
-        standBranding: l.standBranding,
-        requestedBrochure: l.requestedBrochure,
-        requestedPriceList: l.requestedPriceList,
-        lastMessage: l.messages?.length ? l.messages[l.messages.length - 1] : null,
-        messageCount: l.messages?.length || 0,
-        updatedAt: l.updatedAt,
-      }));
-  }
-
-  addLog(level, message, meta = {}) {
-    this.logs.unshift({
-      ts: new Date().toISOString(),
-      level,
-      message,
-      meta,
-    });
-    if (this.logs.length > 80) {
-      this.logs.length = 80;
+  addLog(level, message) {
+    if (level === 'error' || level === 'warn') {
+      console[level](`[${level.toUpperCase()}] ${message}`);
     }
   }
 }

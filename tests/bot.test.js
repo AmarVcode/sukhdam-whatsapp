@@ -6,7 +6,7 @@ const path = require('node:path');
 
 const { CompactVectorStore } = require('../src/vectorStore');
 const { StateStore, isWithinSchedule } = require('../src/stateStore');
-const { extractLeadSignals } = require('../src/salesAgent');
+const { extractLeadSignals, buildSystemPrompt, buildFallbackReply } = require('../src/salesAgent');
 const { createApp } = require('../src/server');
 
 const CATALOG_PATH = path.resolve(__dirname, '../data/catalog.json');
@@ -99,6 +99,12 @@ test('StateStore enforces connection + botEnabled + schedule for effectiveActive
   const nowNoonUtc = new Date('2026-12-02T12:00:00Z');
   assert.equal(store.getEffectiveStatus('connected', nowNoonUtc).effectiveActive, false);
 
+  // Verify bounded LRU cache never exceeds 30 active chats
+  for (let i = 0; i < 45; i += 1) {
+    store.appendMessage(`9190000000${i}@s.whatsapp.net`, 'user', 'hello');
+  }
+  assert.ok(store.activeChats.size <= 30, `Expected <= 30 active chats, got ${store.activeChats.size}`);
+
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
@@ -114,6 +120,34 @@ test('extractLeadSignals captures SKU, quantity, box type, box branding, and PDF
   const s2 = extractLeadSignals('Normal single-color box, no box branding');
   assert.equal(s2.boxType, 'Normal Single-Color Box');
   assert.equal(s2.boxBranding, 'No');
+
+  const s3 = extractLeadSignals('Is M501 available in ready stock?');
+  assert.equal(s3.askedAvailability, true);
+
+  const prompt = buildSystemPrompt({
+    settings: {
+      websiteUrl: 'https://fonestand.com',
+      priceListUrl: 'https://fonestand.com/pric-list.pdf',
+      brochureUrl: 'https://fonestand.com/brouchure.pdf',
+    },
+    lead: { interestedProducts: ['M501'] },
+    retrievedDocs: [],
+    askedAvailability: true,
+  });
+  assert.match(prompt, /STOCK \/ AVAILABILITY POLICY/i);
+
+  const fallback = buildFallbackReply({
+    userText: 'Is M501 available in stock?',
+    lead: { interestedProducts: ['M501'] },
+    retrievedDocs: [],
+    settings: {
+      priceListUrl: 'https://fonestand.com/pric-list.pdf',
+      brochureUrl: 'https://fonestand.com/brouchure.pdf',
+    },
+    askedAvailability: true,
+  });
+  assert.match(fallback, /check availability and get back/i);
+  assert.match(fallback, /drop your requirements/i);
 });
 
 test('Express API serves health, state, toggle, and schedule endpoints under 400MB', async () => {
@@ -160,6 +194,11 @@ test('Express API serves health, state, toggle, and schedule endpoints under 400
     assert.equal(schedData.ok, true);
     assert.equal(schedData.settings.startTime, '09:30');
     assert.equal(schedData.settings.stopTime, '20:30');
+
+    const stateRes = await fetch(`${baseUrl}/api/state`);
+    const stateData = await stateRes.json();
+    assert.equal('leads' in stateData, false);
+    assert.equal('logs' in stateData, false);
 
     // Reset schedule back to default 24/7 for clean state
     await fetch(`${baseUrl}/api/schedule`, {

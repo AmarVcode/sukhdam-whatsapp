@@ -1,4 +1,3 @@
-const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const config = require('./config');
@@ -21,7 +20,7 @@ function getMemoryStats() {
 
 function createApp() {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '256kb' }));
 
   const catalogPath = path.join(config.dataDir, 'catalog.json');
   const vectorPath = path.join(config.dataDir, 'vectors.json');
@@ -48,14 +47,11 @@ function createApp() {
       settings: stateStore.settings,
       memory: getMemoryStats(),
       vectorCount: vectorStore.records.length,
-      groqConfigured: Boolean(config.groqApiKey),
-      groqModel: config.groqModel,
-      leads: stateStore.listLeads(),
-      logs: stateStore.logs.slice(0, 30),
     };
   }
 
   function broadcastState() {
+    if (sseClients.size === 0) return;
     const payload = `data: ${JSON.stringify(buildDashboardPayload())}\n\n`;
     for (const res of sseClients) {
       res.write(payload);
@@ -64,7 +60,6 @@ function createApp() {
 
   whatsappService.on('update', broadcastState);
 
-  // Periodic schedule evaluation tick so UI stays live when crossing start/stop times
   const scheduleTicker = setInterval(broadcastState, 30000);
   scheduleTicker.unref();
 
@@ -118,7 +113,6 @@ function createApp() {
   app.post('/api/bot/toggle', (req, res) => {
     const enabled = Boolean(req.body?.enabled);
     const settings = stateStore.updateSettings({ botEnabled: enabled });
-    stateStore.addLog('info', `Bot manually switched ${enabled ? 'ON' : 'OFF'}`);
     broadcastState();
     res.json({ ok: true, settings, effective: stateStore.getEffectiveStatus(whatsappService.status) });
   });
@@ -133,52 +127,8 @@ function createApp() {
       offHoursReplyEnabled: Boolean(req.body?.offHoursReplyEnabled),
       offHoursMessage: req.body?.offHoursMessage,
     });
-    stateStore.addLog('info', 'Schedule settings updated', {
-      scheduleEnabled: settings.scheduleEnabled,
-      startTime: settings.startTime,
-      stopTime: settings.stopTime,
-      timezone: settings.timezone,
-    });
     broadcastState();
     res.json({ ok: true, settings, effective: stateStore.getEffectiveStatus(whatsappService.status) });
-  });
-
-  app.post('/api/settings', (req, res) => {
-    const settings = stateStore.updateSettings({
-      brochureUrl: req.body?.brochureUrl,
-      priceListUrl: req.body?.priceListUrl,
-    });
-    stateStore.addLog('info', 'Catalog links updated');
-    broadcastState();
-    res.json({ ok: true, settings });
-  });
-
-  app.post('/api/chat/test', async (req, res) => {
-    const message = String(req.body?.message || '').trim();
-    if (!message) {
-      return res.status(400).json({ ok: false, error: 'Message is required' });
-    }
-    const jid = String(req.body?.sessionId || 'web-sandbox@s.whatsapp.net');
-    const name = String(req.body?.name || 'Web Visitor');
-    const result = await salesAgent.generateReply({ jid, name, text: message });
-    broadcastState();
-    res.json({ ok: true, ...result });
-  });
-
-  app.post('/api/leads/:jid/reset', (req, res) => {
-    stateStore.resetLead(decodeURIComponent(req.params.jid));
-    broadcastState();
-    res.json({ ok: true });
-  });
-
-  app.post('/api/vectors/rebuild', (_req, res) => {
-    if (!fs.existsSync(catalogPath)) {
-      return res.status(404).json({ ok: false, error: 'catalog.json not found' });
-    }
-    const stats = vectorStore.buildFromCatalog(catalogPath);
-    stateStore.addLog('info', `Vector store rebuilt (${stats.count} vectors)`);
-    broadcastState();
-    res.json({ ok: true, stats });
   });
 
   const publicDir = path.resolve(__dirname, '../public');

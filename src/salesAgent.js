@@ -60,10 +60,15 @@ function extractLeadSignals(text, currentLead = {}) {
     updates.standBranding = 'Yes';
   }
 
+  // Stock / availability check detection
+  if (/\b(in\s*stock|stock|availab(?:le|ility)|ready\s*stock|ready\s*to\s*ship)\b/i.test(lower)) {
+    updates.askedAvailability = true;
+  }
+
   return updates;
 }
 
-function buildSystemPrompt({ settings, lead, retrievedDocs }) {
+function buildSystemPrompt({ settings, lead, retrievedDocs, askedAvailability = false }) {
   const contextText = retrievedDocs
     .map((d, idx) => `[${idx + 1}] ${d.title}: ${d.text}`)
     .join('\n');
@@ -79,6 +84,7 @@ GROUNDING & EVIDENCE RULES (STRICT):
 1. ONLY use facts, models, prices, MOQs, dimensions, and policies from the RETRIEVED CATALOG FACTS below. NEVER invent product specs, discounts, or prices.
 2. If a model says "Quote on Request" or a custom box/branding cost is not listed, clearly say exact pricing will be confirmed by our factory desk once quantity/artwork is shared.
 3. Frame suggestions as helpful recommendations rather than guarantees.
+4. STOCK / AVAILABILITY POLICY (CRITICAL): We do NOT track live stock or ready inventory. Whenever a user asks about stock or availability, NEVER confirm or guess stock status. Tell them clearly that we will check and get back to them, and ask them to drop their requirements (model, quantity, Normal Single-Color vs Special Four-Color box, and box branding).
 
 LINKS TO DELIVER WHEN ASKED:
 - Price List request -> ALWAYS send this exact link: ${settings.priceListUrl}
@@ -91,6 +97,7 @@ CURRENT CUSTOMER PROFILE:
 - Box Type: ${lead.boxType || 'Not chosen yet (Normal Single-Color or Special Four-Color)'}
 - Box Branding: ${lead.boxBranding || 'Not decided yet'}
 - Stand Branding: ${lead.standBranding || 'Not discussed yet'}
+- Availability inquiry in this message: ${askedAvailability ? 'YES — explicitly say we will get back after checking stock, and ask them to drop their requirements!' : 'No'}
 - Still needed from customer: ${missing.length ? missing.join('; ') : 'All key details collected — summarize selections and guide to next step!'}
 
 CONVERSATION & SALES RULES:
@@ -104,16 +111,22 @@ RETRIEVED CATALOG FACTS:
 ${contextText}`;
 }
 
-function buildFallbackReply({ userText, lead, retrievedDocs, settings }) {
+function buildFallbackReply({ userText, lead, retrievedDocs, settings, askedAvailability = false }) {
   const lower = String(userText || '').toLowerCase();
   const namePrefix = lead.name ? `Hi ${lead.name}! ` : 'Hi! ';
   const lines = [];
 
+  if (askedAvailability) {
+    lines.push(
+      `${namePrefix}We don't track live stock right here, so we'll check availability and get back to you shortly! Please drop your requirements below:`
+    );
+  }
+
   if (/\b(price\s*list|pricelist|rate|pricing)\b/i.test(lower)) {
-    lines.push(`${namePrefix}Here is our wholesale price list: ${settings.priceListUrl}`);
+    lines.push(`${askedAvailability ? '' : namePrefix}Here is our wholesale price list: ${settings.priceListUrl}`.trim());
   }
   if (/\b(brochure|brouchure|catalog|catalogue)\b/i.test(lower)) {
-    lines.push(`${namePrefix}You can view our full product brochure here: ${settings.brochureUrl}`);
+    lines.push(`${askedAvailability ? '' : namePrefix}You can view our full product brochure here: ${settings.brochureUrl}`.trim());
   }
 
   const productDocs = retrievedDocs.filter((d) => d.type === 'product').slice(0, 3);
@@ -154,6 +167,8 @@ class SalesAgent {
 
     // 1. Extract deterministic lead updates & append user message
     const updates = extractLeadSignals(text, preLead);
+    const askedAvailability = Boolean(updates.askedAvailability);
+    delete updates.askedAvailability;
     if (Object.keys(updates).length > 0) {
       this.stateStore.updateLeadFields(jid, updates);
     }
@@ -179,7 +194,7 @@ class SalesAgent {
 
     if (apiKey) {
       try {
-        const systemPrompt = buildSystemPrompt({ settings, lead, retrievedDocs });
+        const systemPrompt = buildSystemPrompt({ settings, lead, retrievedDocs, askedAvailability });
         const historyMessages = (lead.messages || []).slice(-10).map((m) => ({
           role: m.role === 'assistant' ? 'assistant' : 'user',
           content: m.content,
@@ -222,7 +237,7 @@ class SalesAgent {
     }
 
     if (!replyText) {
-      replyText = buildFallbackReply({ userText: text, lead, retrievedDocs, settings });
+      replyText = buildFallbackReply({ userText: text, lead, retrievedDocs, settings, askedAvailability });
     }
 
     // Track if the bot just asked about box branding to interpret short yes/no next turn
@@ -247,4 +262,5 @@ module.exports = {
   SalesAgent,
   extractLeadSignals,
   buildSystemPrompt,
+  buildFallbackReply,
 };

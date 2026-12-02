@@ -1,8 +1,6 @@
 const el = (id) => document.getElementById(id);
 
-let latestState = null;
 let scheduleDirty = false;
-let linksDirty = false;
 let selectedDays = new Set([0, 1, 2, 3, 4, 5, 6]);
 
 async function api(url, method = 'GET', body = null) {
@@ -22,10 +20,8 @@ function renderDaysPicker() {
 }
 
 function renderState(state) {
-  latestState = state;
-  const { whatsapp, effective, settings, memory, vectorCount, groqConfigured, leads, logs } = state;
+  const { whatsapp, effective, settings, memory, vectorCount } = state;
 
-  // Topbar metrics
   const memPill = el('memoryPill');
   memPill.textContent = `RAM: ${memory.rssMb} / ${memory.limitMb} MB`;
   memPill.className = `pill ${memory.withinLimit ? 'pill-ok' : 'pill-warn'}`;
@@ -36,11 +32,6 @@ function renderState(state) {
   effPill.textContent = effective.statusLabel;
   effPill.className = `pill ${effective.effectiveActive ? 'pill-ok' : 'pill-warn'}`;
 
-  const groqBadge = el('groqBadge');
-  groqBadge.textContent = groqConfigured ? 'Groq Ready' : 'Vector Fallback Only';
-  groqBadge.className = `badge ${groqConfigured ? 'badge-blue' : 'badge-warn'}`;
-
-  // WhatsApp connection boxes
   el('waDisconnectedBox').classList.toggle('hidden', whatsapp.status !== 'disconnected');
   el('waConnectingBox').classList.toggle('hidden', whatsapp.status !== 'connecting');
   el('waQrBox').classList.toggle('hidden', whatsapp.status !== 'qr');
@@ -74,7 +65,6 @@ function renderState(state) {
     waErr.classList.add('hidden');
   }
 
-  // Bot ON/OFF toggle
   el('botEnabledToggle').checked = Boolean(settings.botEnabled);
   el('botToggleSub').textContent = settings.botEnabled
     ? effective.effectiveActive
@@ -82,7 +72,6 @@ function renderState(state) {
       : `Bot is ON, waiting on schedule: ${effective.reason}`
     : 'Bot is switched OFF — incoming WhatsApp chats will be ignored';
 
-  // Schedule controls (only overwrite if user isn't mid-edit)
   if (!scheduleDirty) {
     el('scheduleEnabled').checked = Boolean(settings.scheduleEnabled);
     el('startTime').value = settings.startTime || '09:00';
@@ -106,63 +95,8 @@ function renderState(state) {
     schedBadge.className = 'badge badge-warn';
   }
   el('scheduleReasonText').textContent = effective.schedule?.reason || '';
-
-  if (!linksDirty) {
-    el('priceListUrl').value = settings.priceListUrl || '';
-    el('brochureUrl').value = settings.brochureUrl || '';
-  }
-
-  // Leads table
-  el('leadCountBadge').textContent = `${leads.length} Lead${leads.length === 1 ? '' : 's'}`;
-  const leadsBody = el('leadsBody');
-  if (!leads.length) {
-    leadsBody.innerHTML = '<tr><td colspan="7" class="muted center">No conversations yet.</td></tr>';
-  } else {
-    leadsBody.innerHTML = leads
-      .map((l) => {
-        const pdfs = [
-          l.requestedPriceList ? 'Price List' : null,
-          l.requestedBrochure ? 'Brochure' : null,
-        ]
-          .filter(Boolean)
-          .join(', ') || '-';
-        return `<tr>
-          <td><strong>${escapeHtml(l.name)}</strong><br><span class="muted">${escapeHtml(l.phone)}</span></td>
-          <td>${escapeHtml((l.interestedProducts || []).join(', ') || '-')}</td>
-          <td>${l.quantity ? `${l.quantity} pcs` : '-'}</td>
-          <td>${escapeHtml(l.boxType || '-')}</td>
-          <td>${escapeHtml(l.boxBranding || '-')}</td>
-          <td>${escapeHtml(pdfs)}</td>
-          <td><button class="btn btn-secondary btn-sm" onclick="resetLead('${encodeURIComponent(l.jid)}')">Clear</button></td>
-        </tr>`;
-      })
-      .join('');
-  }
-
-  // Logs
-  const logsList = el('logsList');
-  logsList.innerHTML = (logs || [])
-    .map((item) => {
-      const time = item.ts.slice(11, 19);
-      const cls = item.level === 'warn' ? 'log-warn' : item.level === 'error' ? 'log-error' : 'log-item';
-      return `<div class="${cls}">[${time}] ${escapeHtml(item.message)}</div>`;
-    })
-    .join('');
 }
 
-function escapeHtml(s) {
-  return String(s || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-window.resetLead = async (encodedJid) => {
-  await api(`/api/leads/${encodedJid}/reset`, 'POST');
-};
-
-// Event bindings
 el('btnConnect').addEventListener('click', () => api('/api/whatsapp/connect', 'POST'));
 el('btnCancelConnect').addEventListener('click', () => api('/api/whatsapp/disconnect', 'POST', { clearAuth: false }));
 el('btnCancelQr').addEventListener('click', () => api('/api/whatsapp/disconnect', 'POST', { clearAuth: false }));
@@ -203,48 +137,6 @@ el('scheduleForm').addEventListener('submit', async (e) => {
   });
 });
 
-['priceListUrl', 'brochureUrl'].forEach((id) => {
-  el(id).addEventListener('input', () => {
-    linksDirty = true;
-  });
-});
-
-el('linksForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  linksDirty = false;
-  await api('/api/settings', 'POST', {
-    priceListUrl: el('priceListUrl').value,
-    brochureUrl: el('brochureUrl').value,
-  });
-});
-
-function appendChatBubble(role, text) {
-  const box = el('chatMessages');
-  const empty = box.querySelector('.chat-empty');
-  if (empty) empty.remove();
-  const div = document.createElement('div');
-  div.className = `msg ${role === 'user' ? 'msg-user' : 'msg-bot'}`;
-  div.textContent = text;
-  box.appendChild(div);
-  box.scrollTop = box.scrollHeight;
-}
-
-el('chatTestForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const input = el('chatTestInput');
-  const message = input.value.trim();
-  if (!message) return;
-  input.value = '';
-  appendChatBubble('user', message);
-  const res = await api('/api/chat/test', 'POST', { message, name: 'Test Buyer' });
-  if (res.ok) {
-    appendChatBubble('bot', res.reply);
-  } else {
-    appendChatBubble('bot', `Error: ${res.error || 'Failed to reply'}`);
-  }
-});
-
-// Live SSE stream + initial fetch
 api('/api/state').then(renderState).catch(() => {});
 const evtSource = new EventSource('/api/events');
 evtSource.onmessage = (event) => {

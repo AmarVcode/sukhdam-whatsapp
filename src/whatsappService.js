@@ -237,6 +237,9 @@ class WhatsAppService extends EventEmitter {
       ) {
         const lastSent = this.offHoursNotified.get(jid) || 0;
         if (Date.now() - lastSent > 3600000) {
+          if (this.offHoursNotified.size > 50) {
+            this.offHoursNotified.clear();
+          }
           this.offHoursNotified.set(jid, Date.now());
           await this.sock.sendMessage(jid, { text: settings.offHoursMessage });
         }
