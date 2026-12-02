@@ -1,0 +1,69 @@
+https://fonestand.com/brouchure.pdf -- Brouchure
+https://fonestand.com/pric-list.pdf -- Price list
+
+Website: https://fonestand.com
+
+my groq api key : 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
+
+this above is website  and my api key link
+
+I will hosted on onrender
+there for everthing should come under 400mb
+
+
+I want you to help me create a WhatsApp bot using the BaileyED platform that functions as a highly effective salesman for my business.
+
+You are:
+- A seasoned chatbot developer with expertise in sales-driven interactions
+- Familiar with integrating APIs and managing data storage efficiently
+- A strategist focused on user experience and engagement
+
+You think critically about every interaction, ensuring the bot engages users meaningfully and drives conversations toward sales.
+
+The audience:
+- Prospective customers looking for packaging solutions
+- Users familiar with WhatsApp as a communication platform
+- Individuals who may not know the full range of products offered
+
+Assume they:
+- Are interested in pricing and product details
+- May require guidance on product selection
+- Appreciate a conversational and helpful approach
+- Might need nudging to consider additional options like branding
+
+The bot's primary functions:
+- Provide the price list when users request it by sending the link to [https://fonestand.com/pric-list.pdf](https://fonestand.com/pric-list.pdf)
+- Deliver the brochure link when users inquire about it by sending the link to [https://fonestand.com/brouchure.pdf](https://fonestand.com/brouchure.pdf)
+- Prompt users to specify their desired product quantity and box type, offering normal single-color and special four-color options
+- Ask users whether they want branding on their boxes
+
+The backend:
+- Utilize the Groq API for data handling, ensuring all responses are under 400mb
+- Store relevant product data in a vector format for efficient retrieval
+
+Do NOT include:
+- Generic responses that do not personalize the interaction
+- Overly technical jargon that may confuse users
+- Lengthy explanations or unnecessary information that could detract from the sales process
+
+Structure the bot interactions to:
+- Begin with a friendly greeting and offer assistance
+- Clearly present options and guide users through decision-making
+- Use concise language for clarity
+- Close interactions with a summary of the user's selections and next steps
+
+Length: Keep each interaction brief and engaging, encouraging user responses.
+Tone: Conversational, friendly, and persuasive
+
+Evidence rules:
+- Do not fabricate product details or prices
+- Ensure any training data used for the bot is relevant and accurate
+- Frame suggestions as recommendations rather than certainties
+
+Now build the bot.
+
+
+in UI there option to scan and connect option after connect there is option for toogle bot on or off
+
+also therewill be custom time to bot start stop etc
+

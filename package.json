@@ -1,0 +1,22 @@
+{
+  "name": "fonestand-whatsapp-bot",
+  "version": "1.0.0",
+  "description": "Lightweight Baileys WhatsApp sales bot for Fonestand using Groq API and compact vector retrieval (under 400MB for Render).",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --max-old-space-size=320 src/server.js",
+    "dev": "node --watch --max-old-space-size=320 src/server.js",
+    "index": "node src/scripts/buildVectors.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.16",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4"
+  }
+}

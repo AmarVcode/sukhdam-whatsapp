@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: fonestand-whatsapp-bot
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev && npm run index
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: WEBSITE_URL
+        value: https://fonestand.com
+      - key: BROCHURE_URL
+        value: https://fonestand.com/brouchure.pdf
+      - key: PRICE_LIST_URL
+        value: https://fonestand.com/pric-list.pdf
+      - key: BOT_TIMEZONE
+        value: Asia/Kolkata

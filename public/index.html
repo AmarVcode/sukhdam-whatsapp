@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fonestand WhatsApp Sales Bot</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">FS</div>
+      <div>
+        <h1>Fonestand WhatsApp Sales Bot</h1>
+        <p class="subtitle">Baileys + Groq AI + Compact Vector Store (Render &lt; 400 MB)</p>
+      </div>
+    </div>
+    <div class="topbar-metrics">
+      <span id="memoryPill" class="pill pill-muted">RAM: -- / 400 MB</span>
+      <span id="vectorPill" class="pill pill-muted">Vectors: --</span>
+      <span id="effectivePill" class="pill pill-warn">Disconnected</span>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- WhatsApp Scan & Connect + Post-Connect Bot Toggle -->
+    <section class="card">
+      <div class="card-header">
+        <h2>1. WhatsApp Connection &amp; Bot Toggle</h2>
+        <span id="waBadge" class="badge badge-gray">Disconnected</span>
+      </div>
+
+      <div id="waDisconnectedBox" class="panel-center">
+        <p class="muted">Link your WhatsApp Business number by scanning a QR code.</p>
+        <button id="btnConnect" class="btn btn-primary btn-lg">Scan &amp; Connect WhatsApp</button>
+      </div>
+
+      <div id="waConnectingBox" class="panel-center hidden">
+        <div class="spinner"></div>
+        <p>Starting Baileys session &amp; generating QR code...</p>
+        <button id="btnCancelConnect" class="btn btn-secondary">Cancel</button>
+      </div>
+
+      <div id="waQrBox" class="panel-center hidden">
+        <div class="qr-frame">
+          <img id="qrImage" alt="WhatsApp QR Code" />
+        </div>
+        <ol class="steps-list">
+          <li>Open <strong>WhatsApp</strong> on your phone</li>
+          <li>Tap <strong>Menu / Settings &rarr; Linked Devices</strong></li>
+          <li>Tap <strong>Link a Device</strong> and scan this QR code</li>
+        </ol>
+        <button id="btnCancelQr" class="btn btn-secondary">Cancel</button>
+      </div>
+
+      <div id="waConnectedBox" class="hidden">
+        <div class="connected-banner">
+          <div>
+            <div class="connected-title">WhatsApp Connected</div>
+            <div id="connectedMeta" class="muted small"></div>
+          </div>
+          <div class="btn-row">
+            <button id="btnDisconnect" class="btn btn-secondary btn-sm">Disconnect</button>
+            <button id="btnLogout" class="btn btn-danger btn-sm">Logout / Unlink</button>
+          </div>
+        </div>
+
+        <div class="toggle-box">
+          <div>
+            <div class="toggle-title">Bot Auto-Reply</div>
+            <div id="botToggleSub" class="muted small">Switch bot replies ON or OFF anytime</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="botEnabledToggle" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div id="waLockedToggleHint" class="locked-hint">
+        Connect WhatsApp above to unlock the live <strong>Bot ON / OFF</strong> toggle.
+      </div>
+
+      <p id="waError" class="error-text hidden"></p>
+    </section>
+
+    <!-- Custom Start / Stop Schedule -->
+    <section class="card">
+      <div class="card-header">
+        <h2>2. Custom Start &amp; Stop Schedule</h2>
+        <span id="scheduleStatusBadge" class="badge badge-gray">Always Active</span>
+      </div>
+
+      <form id="scheduleForm" class="form-stack">
+        <div class="toggle-box compact">
+          <div>
+            <div class="toggle-title">Enable Scheduled Hours</div>
+            <div class="muted small">Automatically start &amp; stop bot replies at custom times</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="scheduleEnabled" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="row-2">
+          <label class="field">
+            <span>Start Time</span>
+            <input type="time" id="startTime" value="09:00" required />
+          </label>
+          <label class="field">
+            <span>Stop Time</span>
+            <input type="time" id="stopTime" value="21:00" required />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Timezone</span>
+          <select id="timezone">
+            <option value="Asia/Kolkata">Asia/Kolkata (IST, UTC+5:30)</option>
+            <option value="UTC">UTC</option>
+            <option value="Asia/Dubai">Asia/Dubai (GST, UTC+4)</option>
+            <option value="Asia/Singapore">Asia/Singapore (SGT, UTC+8)</option>
+            <option value="Europe/London">Europe/London</option>
+            <option value="America/New_York">America/New_York</option>
+          </select>
+        </label>
+
+        <div class="field">
+          <span>Active Days</span>
+          <div id="daysPicker" class="days-picker">
+            <button type="button" class="day-chip" data-day="1">Mon</button>
+            <button type="button" class="day-chip" data-day="2">Tue</button>
+            <button type="button" class="day-chip" data-day="3">Wed</button>
+            <button type="button" class="day-chip" data-day="4">Thu</button>
+            <button type="button" class="day-chip" data-day="5">Fri</button>
+            <button type="button" class="day-chip" data-day="6">Sat</button>
+            <button type="button" class="day-chip" data-day="0">Sun</button>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="offHoursReplyEnabled" />
+          <span>Send an away note when messaged outside active hours (once/hour per user)</span>
+        </label>
+
+        <label class="field">
+          <span>Outside-Hours Message</span>
+          <textarea id="offHoursMessage" rows="2"></textarea>
+        </label>
+
+        <div class="form-footer">
+          <span id="scheduleReasonText" class="muted small"></span>
+          <button type="submit" class="btn btn-primary">Save Schedule</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Salesman Test Sandbox + Links -->
+    <section class="card">
+      <div class="card-header">
+        <h2>3. Test Salesman Bot &amp; Catalog Links</h2>
+        <span id="groqBadge" class="badge badge-blue">Groq Ready</span>
+      </div>
+
+      <form id="linksForm" class="links-form">
+        <div class="row-2">
+          <label class="field">
+            <span>Price List URL</span>
+            <input type="url" id="priceListUrl" required />
+          </label>
+          <label class="field">
+            <span>Brochure URL</span>
+            <input type="url" id="brochureUrl" required />
+          </label>
+        </div>
+        <div class="form-footer">
+          <span class="muted small">Website: <a href="https://fonestand.com" target="_blank" rel="noreferrer">https://fonestand.com</a></span>
+          <button type="submit" class="btn btn-secondary btn-sm">Update Links</button>
+        </div>
+      </form>
+
+      <div class="chat-box">
+        <div id="chatMessages" class="chat-messages">
+          <div class="chat-empty muted small">
+            Try testing: "Hi, send price list", "Send brochure", or "Need 1000 M501 stands with special four-color box and branding".
+          </div>
+        </div>
+        <form id="chatTestForm" class="chat-input-row">
+          <input type="text" id="chatTestInput" placeholder="Type a customer message to test the salesman bot..." autocomplete="off" />
+          <button type="submit" class="btn btn-primary">Send</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Leads & Selections Summary -->
+    <section class="card">
+      <div class="card-header">
+        <h2>4. Captured Customer Selections (Leads)</h2>
+        <span id="leadCountBadge" class="badge badge-gray">0 Leads</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Models</th>
+              <th>Qty</th>
+              <th>Box Type</th>
+              <th>Box Branding</th>
+              <th>PDFs Sent</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="leadsBody">
+            <tr><td colspan="7" class="muted center">No conversations yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="logs-heading">Live Activity Log</h3>
+      <div id="logsList" class="logs-list"></div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
