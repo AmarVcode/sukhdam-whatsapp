@@ -146,3 +146,43 @@ evtSource.onmessage = (event) => {
     // ignore malformed frame
   }
 };
+
+function appendChatBubble(role, text) {
+  const box = el('chatMessages');
+  const empty = box.querySelector('.chat-empty');
+  if (empty) empty.remove();
+  const div = document.createElement('div');
+  div.className = `msg ${role === 'user' ? 'msg-user' : 'msg-bot'}`;
+  div.textContent = text;
+  box.appendChild(div);
+  while (box.children.length > 20) {
+    box.removeChild(box.firstElementChild);
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+el('chatTestForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = el('chatTestInput');
+  const btn = el('btnSendTest');
+  const message = input.value.trim();
+  if (!message) return;
+  input.value = '';
+  btn.disabled = true;
+  appendChatBubble('user', message);
+  try {
+    const res = await api('/api/chat/test', 'POST', { message });
+    appendChatBubble('bot', res.ok ? res.reply : `Error: ${res.error || 'Failed to reply'}`);
+  } catch {
+    appendChatBubble('bot', 'Network error while testing bot.');
+  } finally {
+    btn.disabled = false;
+    input.focus();
+  }
+});
+
+el('btnResetTestChat').addEventListener('click', async () => {
+  await api('/api/chat/test/reset', 'POST');
+  el('chatMessages').innerHTML =
+    '<div class="chat-empty muted small">Chat reset. Try: "Hi, send price list", "Is M501 in stock?", or "Need 500 pcs of M501".</div>';
+});

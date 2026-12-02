@@ -14,7 +14,7 @@ const WEEKDAY_MAP = {
 
 // Keep active chat memory bounded for <400MB Render hosting
 const MAX_ACTIVE_CHATS = 30;
-const MAX_HISTORY_PER_CHAT = 8;
+const MAX_HISTORY_PER_CHAT = 16;
 const CHAT_TTL_MS = 2 * 60 * 60 * 1000;
 
 function parseTimeToMinutes(hhmm) {
@@ -293,6 +293,10 @@ class StateStore {
     }
     chat.updatedAt = Date.now();
     return chat;
+  }
+
+  resetLead(jid) {
+    this.activeChats.delete(jid);
   }
 
   addLog(level, message) {

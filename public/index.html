@@ -155,6 +155,25 @@
         </div>
       </form>
     </section>
+
+    <!-- Lightweight Test Bot Option -->
+    <section class="card card-full">
+      <div class="card-header">
+        <h2>3. Test Bot</h2>
+        <button type="button" id="btnResetTestChat" class="btn btn-secondary btn-sm">Reset Chat</button>
+      </div>
+      <div class="chat-box">
+        <div id="chatMessages" class="chat-messages">
+          <div class="chat-empty muted small">
+            Try: "Hi, send price list", "Is M501 in stock?", or "Need 500 pcs of M501".
+          </div>
+        </div>
+        <form id="chatTestForm" class="chat-input-row">
+          <input type="text" id="chatTestInput" placeholder="Test a customer message..." autocomplete="off" />
+          <button type="submit" id="btnSendTest" class="btn btn-primary">Send</button>
+        </form>
+      </div>
+    </section>
   </main>
 
   <script src="/app.js"></script>

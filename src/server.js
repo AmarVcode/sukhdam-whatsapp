@@ -131,6 +131,24 @@ function createApp() {
     res.json({ ok: true, settings, effective: stateStore.getEffectiveStatus(whatsappService.status) });
   });
 
+  app.post('/api/chat/test', async (req, res) => {
+    const message = String(req.body?.message || '').trim();
+    if (!message) {
+      return res.status(400).json({ ok: false, error: 'Message is required' });
+    }
+    const result = await salesAgent.generateReply({
+      jid: 'web-test@s.whatsapp.net',
+      name: String(req.body?.name || 'Test Buyer'),
+      text: message,
+    });
+    res.json({ ok: true, reply: result.reply, usedGroq: result.usedGroq });
+  });
+
+  app.post('/api/chat/test/reset', (_req, res) => {
+    stateStore.resetLead('web-test@s.whatsapp.net');
+    res.json({ ok: true });
+  });
+
   const publicDir = path.resolve(__dirname, '../public');
   app.use(express.static(publicDir));
 

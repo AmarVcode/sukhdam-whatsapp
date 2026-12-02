@@ -6,7 +6,7 @@ const path = require('node:path');
 
 const { CompactVectorStore } = require('../src/vectorStore');
 const { StateStore, isWithinSchedule } = require('../src/stateStore');
-const { extractLeadSignals, buildSystemPrompt, buildFallbackReply } = require('../src/salesAgent');
+const { extractLeadSignals, getNextQuestion, buildSystemPrompt, buildFallbackReply } = require('../src/salesAgent');
 const { isIgnoredJid, isDirectUserMessage } = require('../src/whatsappService');
 const { createApp } = require('../src/server');
 
@@ -135,6 +135,14 @@ test('extractLeadSignals captures SKU, quantity, box type, box branding, and PDF
   assert.equal(s5.buyingFrequency, 'One-Time Buyer');
   assert.equal(s5.firstTimeBuyer, 'No');
 
+  const s6 = extractLeadSignals('special', { lastPromptedFor: 'boxType' });
+  assert.equal(s6.boxType, 'Special Four-Color Box');
+
+  const nextQ1 = getNextQuestion({ quantity: 500 });
+  assert.equal(nextQ1.key, 'boxType');
+  const nextQ2 = getNextQuestion({ quantity: 500, boxType: 'Normal Single-Color Box', boxBranding: 'Yes' });
+  assert.equal(nextQ2.key, 'buyerType');
+
   const prompt = buildSystemPrompt({
     settings: {
       websiteUrl: 'https://fonestand.com',
@@ -145,11 +153,11 @@ test('extractLeadSignals captures SKU, quantity, box type, box branding, and PDF
     retrievedDocs: [],
     askedAvailability: true,
   });
-  assert.match(prompt, /STOCK \/ AVAILABILITY POLICY/i);
+  assert.match(prompt, /STOCK \/ AVAILABILITY/i);
 
   const fallback = buildFallbackReply({
     userText: 'Is M501 available in stock?',
-    lead: { interestedProducts: ['M501'] },
+    lead: { interestedProducts: ['M501'], messages: [{ role: 'user', content: 'Is M501 available in stock?' }] },
     retrievedDocs: [],
     settings: {
       priceListUrl: 'https://fonestand.com/pric-list.pdf',
@@ -157,8 +165,9 @@ test('extractLeadSignals captures SKU, quantity, box type, box branding, and PDF
     },
     askedAvailability: true,
   });
-  assert.match(fallback, /check availability and get back/i);
-  assert.match(fallback, /drop your requirements/i);
+  assert.match(fallback, /check stock and get back/i);
+  assert.match(fallback, /drop your requirement/i);
+  assert.equal((fallback.match(/\?/g) || []).length, 1);
 });
 
 test('Express API serves health, state, toggle, and schedule endpoints under 400MB', async () => {
@@ -210,6 +219,19 @@ test('Express API serves health, state, toggle, and schedule endpoints under 400
     const stateData = await stateRes.json();
     assert.equal('leads' in stateData, false);
     assert.equal('logs' in stateData, false);
+
+    const chatRes = await fetch(`${baseUrl}/api/chat/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Send brochure' }),
+    });
+    const chatData = await chatRes.json();
+    assert.equal(chatData.ok, true);
+    assert.ok(chatData.reply.length > 0);
+
+    const resetRes = await fetch(`${baseUrl}/api/chat/test/reset`, { method: 'POST' });
+    const resetData = await resetRes.json();
+    assert.equal(resetData.ok, true);
 
     // Reset schedule back to default 24/7 for clean state
     await fetch(`${baseUrl}/api/schedule`, {
