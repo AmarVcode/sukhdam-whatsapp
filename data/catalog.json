@@ -10,7 +10,7 @@
     "phoneSecondary": "+91 88812 30000",
     "email": "merichair.com@gmail.com",
     "dispatchTime": "24-48 hours for standard catalog models (Matte Jet Black & Titanium Silver); 3-5 days for custom batch runs",
-    "samplePolicy": "1 physical evaluation sample available at ₹350 + delivery charges",
+    "samplePolicy": "1 piece evaluation sample available at ₹350 + GST (plus delivery charges)",
     "gstPolicy": "18% statutory GST applicable extra; 100% Input Tax Credit (ITC) with official HSN tax invoice",
     "standardMoq": "500 pieces standard factory MOQ (some price-list models note 100-200 pcs or 20,000 pcs for M402/M403 plastic strips)"
   },
@@ -669,7 +669,7 @@
     },
     {
       "topic": "Minimum Order Quantity & Samples",
-      "content": "Standard factory MOQ is 500 pieces per model (select price-list SKUs list 100-200 pcs, while ultra-budget plastic M402/M403 carry 20,000 pcs MOQ). Single evaluation sample costs ₹350 + delivery charges."
+      "content": "Standard bulk MOQ is 500 pieces per model (select price-list SKUs list 100-200 pcs, while ultra-budget plastic M402/M403 carry 20,000 pcs MOQ). For evaluation, we provide 1 piece sample at ₹350 + GST."
     },
     {
       "topic": "Branding & Proofing",

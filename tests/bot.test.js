@@ -138,6 +138,21 @@ test('extractLeadSignals captures SKU, quantity, box type, box branding, and PDF
   const s6 = extractLeadSignals('special', { lastPromptedFor: 'boxType' });
   assert.equal(s6.boxType, 'Special Four-Color Box');
 
+  const s7 = extractLeadSignals('I want a sample piece');
+  assert.equal(s7.askedSample, true);
+
+  const sampleFallback = buildFallbackReply({
+    userText: 'I want a sample',
+    lead: { interestedProducts: [], messages: [{ role: 'user', content: 'I want a sample' }] },
+    retrievedDocs: [],
+    settings: {
+      priceListUrl: 'https://fonestand.com/pric-list.pdf',
+      brochureUrl: 'https://fonestand.com/brouchure.pdf',
+    },
+    askedSample: true,
+  });
+  assert.match(sampleFallback, /1 piece sample at ₹350 \+ GST/i);
+
   const nextQ1 = getNextQuestion({ quantity: 500 });
   assert.equal(nextQ1.key, 'boxType');
   const nextQ2 = getNextQuestion({ quantity: 500, boxType: 'Normal Single-Color Box', boxBranding: 'Yes' });

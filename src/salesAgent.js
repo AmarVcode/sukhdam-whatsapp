@@ -92,6 +92,11 @@ function extractLeadSignals(text, currentLead = {}) {
     updates.askedAvailability = true;
   }
 
+  // Sample inquiry detection
+  if (/\b(sample|samples|specimen|trial\s*piece)\b/i.test(lower)) {
+    updates.askedSample = true;
+  }
+
   return updates;
 }
 
@@ -138,7 +143,7 @@ function getNextQuestion(lead) {
   return null;
 }
 
-function buildSystemPrompt({ settings, lead, retrievedDocs, askedAvailability = false }) {
+function buildSystemPrompt({ settings, lead, retrievedDocs, askedAvailability = false, askedSample = false }) {
   const contextText = retrievedDocs
     .map((d, idx) => `[${idx + 1}] ${d.title}: ${d.text}`)
     .join('\n');
@@ -154,11 +159,12 @@ STRICT RESPONSE LENGTH & ONE-QUESTION RULE:
 4. Next single step for you: ${
     nextQ
       ? `Answer the customer's message briefly using retrieved facts, then ask ONLY this one question: "${nextQ.prompt}"`
-      : 'All buyer details are collected! Give a super short 3-4 line summary of their selections and tell them our factory desk (+91 93094 93547 / merichair.com@gmail.com) will send a GST quote & free 3D proof (or ₹350 + delivery sample).'
+      : 'All buyer details are collected! Give a super short 3-4 line summary of their selections and tell them our factory desk (+91 93094 93547 / merichair.com@gmail.com) will send a GST quote & free 3D proof (or 1 piece sample at ₹350 + GST).'
   }
 
 GROUNDING & LINKS (STRICT):
 - ONLY state models, prices, MOQs, and specs from RETRIEVED CATALOG FACTS. Never fabricate prices or stock.
+- SAMPLE POLICY (STRICT): ${askedSample ? 'Customer asked about a SAMPLE — clearly state: ' : ''}We can give **1 piece sample at ₹350 + GST** (never say sample starts at 25 pieces). Bulk production MOQ is 500 pcs (select SKUs 100–200 pcs).
 - Price List link (send when asked): ${settings.priceListUrl}
 - Brochure link (send when asked): ${settings.brochureUrl}
 - STOCK / AVAILABILITY: We do NOT track live stock. If asked about stock/availability (${askedAvailability ? 'YES in this message' : 'No'}), clearly say we will check and get back to them, and ask them to drop their requirement (${nextQ ? nextQ.prompt : 'model & quantity'}).
@@ -177,7 +183,7 @@ RETRIEVED CATALOG FACTS:
 ${contextText}`;
 }
 
-function buildFallbackReply({ userText, lead, retrievedDocs, settings, askedAvailability = false }) {
+function buildFallbackReply({ userText, lead, retrievedDocs, settings, askedAvailability = false, askedSample = false }) {
   const lower = String(userText || '').toLowerCase();
   const isFirstTurn = (lead.messages || []).length <= 1;
   const greeting = isFirstTurn ? (lead.name ? `Hi ${lead.name}! ` : 'Hi! ') : '';
@@ -185,6 +191,8 @@ function buildFallbackReply({ userText, lead, retrievedDocs, settings, askedAvai
 
   if (askedAvailability) {
     parts.push(`${greeting}We'll check stock and get back to you shortly — just drop your requirement.`);
+  } else if (askedSample) {
+    parts.push(`${greeting}We can give 1 piece sample at ₹350 + GST.`);
   } else if (/\b(price\s*list|pricelist)\b/i.test(lower)) {
     parts.push(`${greeting}Price list: ${settings.priceListUrl}`);
   } else if (/\b(brochure|brouchure|catalog|catalogue)\b/i.test(lower)) {
@@ -234,7 +242,9 @@ class SalesAgent {
     // 1. Reconcile any prior user messages in case details were shared earlier, then extract current turn
     const updates = extractLeadSignals(text, preLead);
     const askedAvailability = Boolean(updates.askedAvailability);
+    const askedSample = Boolean(updates.askedSample);
     delete updates.askedAvailability;
+    delete updates.askedSample;
     if (Object.keys(updates).length > 0) {
       this.stateStore.updateLeadFields(jid, updates);
     }
@@ -250,6 +260,7 @@ class SalesAgent {
     const queryText = [
       recentUserText,
       lead.interestedProducts?.join(' '),
+      askedSample ? 'sample policy 1 piece 350 GST' : '',
       /\b(price|cost|rate|list)\b/i.test(text) ? 'price list wholesale rate' : '',
       /\b(brochure|catalog|pdf)\b/i.test(text) ? 'brochure catalog pdf' : '',
       /\b(box|pack|color|brand|logo)\b/i.test(text) ? 'Normal Single-Color Special Four-Color box branding' : '',
@@ -267,7 +278,13 @@ class SalesAgent {
 
     if (apiKey) {
       try {
-        const systemPrompt = buildSystemPrompt({ settings, lead, retrievedDocs, askedAvailability });
+        const systemPrompt = buildSystemPrompt({
+          settings,
+          lead,
+          retrievedDocs,
+          askedAvailability,
+          askedSample,
+        });
         const historyMessages = (lead.messages || []).map((m) => ({
           role: m.role === 'assistant' ? 'assistant' : 'user',
           content: m.content,
@@ -310,7 +327,14 @@ class SalesAgent {
     }
 
     if (!replyText) {
-      replyText = buildFallbackReply({ userText: text, lead, retrievedDocs, settings, askedAvailability });
+      replyText = buildFallbackReply({
+        userText: text,
+        lead,
+        retrievedDocs,
+        settings,
+        askedAvailability,
+        askedSample,
+      });
     }
 
     lead.lastPromptedFor = detectPromptedField(replyText, nextQ);
