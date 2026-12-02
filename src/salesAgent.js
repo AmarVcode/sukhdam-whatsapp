@@ -132,7 +132,7 @@ function getNextQuestion(lead) {
   if (!lead.quantity) {
     return {
       key: 'quantity',
-      prompt: 'How many pieces are you looking to order? (Standard MOQ is 500 pcs)',
+      prompt: 'How many pieces are you looking for? (Standard MOQ is 500 pcs)',
     };
   }
   if (!lead.boxType) {
@@ -179,13 +179,14 @@ function buildSystemPrompt({ settings, lead, retrievedDocs, askedAvailability = 
 
 SALES FLOW & STRICT ONE-QUESTION RULE:
 1. FIRST read the entire conversation history above carefully. NEVER repeat a greeting or re-ask anything the customer already answered above.
-2. Step 1 is ALWAYS understanding the customer's needs (what stand/category/use case they want); Step 2 is supporting them to place their inquiry or get assistance (brochure, price list, sample, quote, specs, founder/company info).
-3. Keep every reply VERY SHORT like real WhatsApp texting: maximum 2–4 short lines (under 60 words total). No long paragraphs or fluff.
-4. Ask ONLY ONE question per reply — NEVER ask 2 or more questions in the same message (do NOT add an extra opener like "How can I help you?").
-5. Next single step for you: ${
+2. Step 1 is ALWAYS understanding the customer's needs (what stand/category/use case they want); Step 2 is supporting their **inquiry** step-by-step.
+3. NEVER say "order", "for this order", or promise "we can supply" / confirmed delivery. Treat everything as an **inquiry**, note their details, and let them know **"our team will get in touch with you"**.
+4. Keep every reply VERY SHORT like real WhatsApp texting: maximum 2–4 short lines (under 60 words total). No long paragraphs or fluff.
+5. Ask ONLY ONE question per reply — NEVER ask 2 or more questions in the same message (do NOT add an extra opener like "How can I help you?").
+6. Next single step for you: ${
     nextQ
-      ? `Answer the customer's message briefly using retrieved facts, then ask ONLY this one question: "${nextQ.prompt}"`
-      : 'All buyer details are collected! Give a super short 3-4 line inquiry summary and help them place it via https://fonestand.com/quote or our factory desk (+91 93094 93547 / merichair.com@gmail.com) for a GST proforma, free 3D proof, or 1 pc sample at ₹350 + GST.'
+      ? `Answer the customer's message briefly using retrieved facts (framed as an inquiry, never confirming supply/order), then ask ONLY this one question: "${nextQ.prompt}"`
+      : 'All details are collected! Give a super short 3-4 line **Inquiry Summary** of their selections (do NOT say order or confirm supply) and end with: "Thank you for your inquiry! Our team will get in touch with you shortly."'
   }
 
 GROUNDING & LINKS (STRICT):
@@ -239,7 +240,7 @@ function buildFallbackReply({ userText, lead, retrievedDocs, settings, askedAvai
     parts.push(nextQ.prompt);
   } else {
     parts.push(
-      `Summary: ${lead.interestedProducts.join(', ') || 'Stand'} | ${lead.quantity} pcs | ${lead.boxType} | Box Branding: ${lead.boxBranding} | ${lead.buyerType}, ${lead.buyingFrequency}, First-time: ${lead.firstTimeBuyer}. Reply "Confirm" or contact +91 93094 93547 for your GST quote!`
+      `Inquiry Summary: ${lead.interestedProducts.join(', ') || lead.userNeeds || 'Stand'} | ${lead.quantity} pcs | ${lead.boxType} | Box Branding: ${lead.boxBranding} | ${lead.buyerType}, ${lead.buyingFrequency}, First-time: ${lead.firstTimeBuyer}.\nOur team will get in touch with you shortly!`
     );
   }
 

@@ -159,6 +159,29 @@ test('extractLeadSignals captures SKU, quantity, box type, box branding, and PDF
   });
   assert.match(sampleFallback, /1 piece sample at ₹350 \+ GST/i);
 
+  const inquirySummary = buildFallbackReply({
+    userText: 'Yes',
+    lead: {
+      interestedProducts: ['M402'],
+      userNeeds: 'M402',
+      quantity: 1000,
+      boxType: 'Normal Single-Color Box',
+      boxBranding: 'Yes',
+      buyerType: 'Reseller',
+      buyingFrequency: 'Periodic / Recurring Buyer',
+      firstTimeBuyer: 'Yes',
+      messages: [{ role: 'user', content: 'Yes' }, { role: 'assistant', content: 'q' }],
+    },
+    retrievedDocs: [],
+    settings: {
+      priceListUrl: 'https://fonestand.com/price-list.pdf',
+      brochureUrl: 'https://fonestand.com/brouchure.pdf',
+    },
+  });
+  assert.match(inquirySummary, /Inquiry Summary:/i);
+  assert.match(inquirySummary, /Our team will get in touch with you/i);
+  assert.doesNotMatch(inquirySummary, /\border\b/i);
+
   const nextQ0 = getNextQuestion({});
   assert.equal(nextQ0.key, 'userNeeds');
   const nextQ1 = getNextQuestion({ userNeeds: 'corporate gifting', quantity: 500 });
