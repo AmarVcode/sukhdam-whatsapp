@@ -18,11 +18,17 @@ test('CompactVectorStore builds and retrieves exact SKUs and box packaging docs'
   const store = new CompactVectorStore(vecPath);
   const stats = store.buildFromCatalog(CATALOG_PATH);
 
-  assert.ok(stats.count >= 55, 'Expected >= 55 indexed documents');
-  assert.ok(stats.bytes < 512 * 1024, 'Expected compact vector file < 512 KB');
+  assert.ok(stats.count >= 60, 'Expected >= 60 indexed documents (53 products + founder/company/FAQs)');
+  assert.ok(stats.bytes < 600 * 1024, 'Expected compact vector file < 600 KB');
 
   const m501Hits = store.search('Tell me about M501 price and box size', 3);
   assert.equal(m501Hits[0].sku, 'M501');
+
+  const l360Hits = store.search('Tell me about L360-W', 3);
+  assert.equal(l360Hits[0].sku, 'L360-W');
+
+  const founderHits = store.search('Who is the founder of Fonestand and how many patents?', 3);
+  assert.ok(founderHits.some((h) => h.id === 'founder-profile'));
 
   const boxHits = store.search('Normal Single-Color Box vs Special Four-Color Box branding', 4);
   assert.ok(boxHits.some((h) => h.id === 'packaging-box-types'));
@@ -153,9 +159,11 @@ test('extractLeadSignals captures SKU, quantity, box type, box branding, and PDF
   });
   assert.match(sampleFallback, /1 piece sample at ₹350 \+ GST/i);
 
-  const nextQ1 = getNextQuestion({ quantity: 500 });
+  const nextQ0 = getNextQuestion({});
+  assert.equal(nextQ0.key, 'userNeeds');
+  const nextQ1 = getNextQuestion({ userNeeds: 'corporate gifting', quantity: 500 });
   assert.equal(nextQ1.key, 'boxType');
-  const nextQ2 = getNextQuestion({ quantity: 500, boxType: 'Normal Single-Color Box', boxBranding: 'Yes' });
+  const nextQ2 = getNextQuestion({ userNeeds: 'M501', quantity: 500, boxType: 'Normal Single-Color Box', boxBranding: 'Yes' });
   assert.equal(nextQ2.key, 'buyerType');
 
   const prompt = buildSystemPrompt({

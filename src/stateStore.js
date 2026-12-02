@@ -243,6 +243,7 @@ class StateStore {
       chat = {
         jid,
         name: name || '',
+        userNeeds: null,
         interestedProducts: [],
         quantity: null,
         boxType: null,
@@ -285,6 +286,7 @@ class StateStore {
       chat.interestedProducts = Array.from(merged).slice(0, 6);
     }
     for (const field of [
+      'userNeeds',
       'quantity',
       'boxType',
       'boxBranding',

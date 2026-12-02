@@ -92,22 +92,48 @@ function dotDense(a, b) {
  */
 function buildDocumentsFromCatalog(catalog) {
   const docs = [];
-  const { company, packagingAndBranding, products, faqs } = catalog;
+  const { company, founder, packagingAndBranding, products, faqs } = catalog;
 
   docs.push({
     id: 'company-overview',
     type: 'company',
-    title: 'Fonestand Company & Links',
+    title: 'Fonestand Company, Links & Terms',
     text: [
-      `${company.name} official website: ${company.website}.`,
-      `Brochure PDF link: ${company.brochureUrl}.`,
-      `Price List PDF link: ${company.priceListUrl}.`,
+      `${company.name} (est. ${company.established || 'Dec 25, 2016'}) official website: ${company.website}.`,
+      `Brochure PDF: ${company.brochureUrl}. Price List PDF: ${company.priceListUrl}. Quote portal: ${company.quoteUrl || company.website}.`,
       `Factory address: ${company.location}. GSTIN: ${company.gstin}.`,
       `Primary WhatsApp: ${company.whatsappPrimary}, Secondary: ${company.phoneSecondary}, Email: ${company.email}.`,
-      `Dispatch time: ${company.dispatchTime}.`,
-      `Sample policy: ${company.samplePolicy}.`,
-      `GST policy: ${company.gstPolicy}.`,
-      `MOQ policy: ${company.standardMoq}.`,
+      `Dispatch time: ${company.dispatchTime}. Sample policy: ${company.samplePolicy}.`,
+      `GST policy: ${company.gstPolicy}. Payment terms: ${company.paymentTerms || ''}.`,
+      `MOQ policy: ${company.standardMoq}. Colors: ${company.finishesAndColors || ''}.`,
+    ].join(' '),
+  });
+
+  if (founder) {
+    docs.push({
+      id: 'founder-profile',
+      type: 'founder',
+      title: `Founder ${founder.name} (${founder.title})`,
+      text: [
+        `${founder.name} is the Founder of Fonestand (${company.aboutUrl || company.website}).`,
+        founder.patents,
+        founder.background,
+        founder.mentorship,
+        `Notable inventions: ${(founder.notableInventions || []).join('; ')}.`,
+        `Social impact: ${founder.socialImpact}`,
+      ].join(' '),
+    });
+  }
+
+  docs.push({
+    id: 'commercial-logistics-terms',
+    type: 'policy',
+    title: 'Payment, Shipping, Replacement & Artwork Terms',
+    text: [
+      `Payment: ${company.paymentTerms || ''}`,
+      `Logistics: ${company.logisticsPartners || ''}`,
+      `Replacement: ${company.replacementPolicy || ''}`,
+      `Artwork: ${packagingAndBranding.artworkGuidelines || ''}`,
     ].join(' '),
   });
 
@@ -151,12 +177,14 @@ function buildDocumentsFromCatalog(catalog) {
       `Wholesale Rate: ${p.wholesaleRate}`,
       `Standard MOQ: ${p.moq}`,
     ];
+    if (p.description) details.push(`Details: ${p.description}`);
     if (p.priceListMoq) details.push(`Price List MOQ: ${p.priceListMoq}`);
     if (p.material) details.push(`Material: ${p.material}`);
     if (p.surface) details.push(`Surface Coating: ${p.surface}`);
     if (p.weight) details.push(`Weight: ${p.weight}`);
     if (p.individualBox) details.push(`Individual Box Size: ${p.individualBox}`);
     if (p.masterCarton) details.push(`Master Carton: ${p.masterCarton}`);
+    if (p.url) details.push(`URL: ${p.url}`);
     details.push('Available with Normal Single-Color Box or Special Four-Color Box and custom box/stand branding.');
 
     docs.push({
@@ -279,7 +307,7 @@ class CompactVectorStore {
     if (!this.loaded) return [];
     const { sparse, dense } = this.embedQuery(query);
     const upperQuery = String(query || '').toUpperCase();
-    const skuMentions = new Set(upperQuery.match(/\b(M\d{3}|666)\b/g) || []);
+    const skuMentions = new Set(upperQuery.match(/\b(M\d{3}|L360-[WB]|SS-F3|666)\b/g) || []);
 
     const scored = this.records.map((rec) => {
       const sparseScore = dotSparse(sparse, rec.sparse);

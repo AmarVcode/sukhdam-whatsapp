@@ -8,9 +8,10 @@ function extractLeadSignals(text, currentLead = {}) {
   const lower = msg.toLowerCase();
   const updates = {};
 
-  const skus = msg.toUpperCase().match(/\b(M\d{3}|666)\b/g);
+  const skus = msg.toUpperCase().match(/\b(M\d{3}|L360-[WB]|SS-F3|666)\b/g);
   if (skus && skus.length > 0) {
     updates.interestedProducts = Array.from(new Set(skus));
+    updates.userNeeds = updates.interestedProducts.join(', ');
   }
 
   if (/\b(price\s*list|pricelist|rate\s*card|pricing\s*pdf|rates|cost|price)\b/i.test(lower)) {
@@ -95,6 +96,23 @@ function extractLeadSignals(text, currentLead = {}) {
   // Sample inquiry detection
   if (/\b(sample|samples|specimen|trial\s*piece)\b/i.test(lower)) {
     updates.askedSample = true;
+    if (!currentLead.userNeeds && !updates.userNeeds) {
+      updates.userNeeds = 'Evaluation sample';
+    }
+  }
+
+  // Grab user needs when they describe stand category, use case, or reply to userNeeds prompt
+  const isGreetingOnly = /^\s*(hi+|hello+|hey+|namaste|good\s*(morning|afternoon|evening)|hlo)\s*[!.]*$/i.test(msg);
+  if (!currentLead.userNeeds && !updates.userNeeds && !isGreetingOnly) {
+    const needMatch =
+      /\b(360|rotat(?:ing|ry)|swivel|fold(?:able|ing)?|double[\s-]*fold|single[\s-]*fold|basic|metal|steel|stainless|s\.?s\.?|plastic|acrylic|wooden|pen\s*holder|card\s*holder|chit\s*pad|desk\s*organizer|custom|logo|gifting|corporate\s*gift|event|giveaway|promotional|coaster|horse|pyramid)\b/i.test(
+        lower
+      );
+    if (needMatch || updates.quantity || currentLead.lastPromptedFor === 'userNeeds') {
+      if (!/\b(founder|rajesh|gangar|patent|who\s+started|about\s+company)\b/i.test(lower)) {
+        updates.userNeeds = msg.trim().slice(0, 140);
+      }
+    }
   }
 
   return updates;
@@ -102,8 +120,15 @@ function extractLeadSignals(text, currentLead = {}) {
 
 /**
  * Determine the single next unanswered sales-qualification question.
+ * Flow: 1) Grab user needs -> 2) Support inquiry step-by-step (one question at a time).
  */
 function getNextQuestion(lead) {
+  if (!lead.userNeeds && !(lead.interestedProducts && lead.interestedProducts.length) && !lead.quantity) {
+    return {
+      key: 'userNeeds',
+      prompt: 'What type of mobile stand or requirement are you looking for? (e.g. basic metal, 360° rotating, foldable, pen/card holder, or corporate gifting)',
+    };
+  }
   if (!lead.quantity) {
     return {
       key: 'quantity',
@@ -150,20 +175,21 @@ function buildSystemPrompt({ settings, lead, retrievedDocs, askedAvailability = 
 
   const nextQ = getNextQuestion(lead);
 
-  return `You are a friendly WhatsApp sales specialist for **Fonestand** (${settings.websiteUrl}), a direct mobile-stand factory in Vasai East, Maharashtra.
+  return `You are a friendly WhatsApp sales specialist for **Fonestand** (${settings.websiteUrl}), a direct mobile-stand factory in Vasai East, Maharashtra (founded by Rajesh Gangar).
 
-STRICT RESPONSE LENGTH & ONE-QUESTION RULE:
+SALES FLOW & STRICT ONE-QUESTION RULE:
 1. FIRST read the entire conversation history above carefully. NEVER repeat a greeting or re-ask anything the customer already answered above.
-2. Keep every reply VERY SHORT like real WhatsApp texting: maximum 2–4 short lines (under 55 words total). No long paragraphs, no essays, no fluff.
-3. Ask ONLY ONE question per reply — NEVER ask 2 or more questions in the same message.
-4. Next single step for you: ${
+2. Step 1 is ALWAYS understanding the customer's needs (what stand/category/use case they want); Step 2 is supporting them to place their inquiry or get assistance (brochure, price list, sample, quote, specs, founder/company info).
+3. Keep every reply VERY SHORT like real WhatsApp texting: maximum 2–4 short lines (under 60 words total). No long paragraphs or fluff.
+4. Ask ONLY ONE question per reply — NEVER ask 2 or more questions in the same message (do NOT add an extra opener like "How can I help you?").
+5. Next single step for you: ${
     nextQ
       ? `Answer the customer's message briefly using retrieved facts, then ask ONLY this one question: "${nextQ.prompt}"`
-      : 'All buyer details are collected! Give a super short 3-4 line summary of their selections and tell them our factory desk (+91 93094 93547 / merichair.com@gmail.com) will send a GST quote & free 3D proof (or 1 piece sample at ₹350 + GST).'
+      : 'All buyer details are collected! Give a super short 3-4 line inquiry summary and help them place it via https://fonestand.com/quote or our factory desk (+91 93094 93547 / merichair.com@gmail.com) for a GST proforma, free 3D proof, or 1 pc sample at ₹350 + GST.'
   }
 
 GROUNDING & LINKS (STRICT):
-- ONLY state models, prices, MOQs, and specs from RETRIEVED CATALOG FACTS. Never fabricate prices or stock.
+- ONLY state models, prices, MOQs, founder facts, and specs from RETRIEVED CATALOG FACTS. Never fabricate prices or stock.
 - SAMPLE POLICY (STRICT): ${askedSample ? 'Customer asked about a SAMPLE — clearly state: ' : ''}We can give **1 piece sample at ₹350 + GST** (never say sample starts at 25 pieces). Bulk production MOQ is 500 pcs (select SKUs 100–200 pcs).
 - Price List link (send when asked): ${settings.priceListUrl}
 - Brochure link (send when asked): ${settings.brochureUrl}
@@ -171,6 +197,7 @@ GROUNDING & LINKS (STRICT):
 
 KNOWN CUSTOMER DETAILS FROM ABOVE CONVERSATION:
 - Name: ${lead.name || 'Prospect'}
+- User Needs: ${lead.userNeeds || 'Not shared yet'}
 - Models: ${(lead.interestedProducts || []).join(', ') || 'None yet'}
 - Quantity: ${lead.quantity ? `${lead.quantity} pcs` : 'Unknown'}
 - Box Type: ${lead.boxType || 'Unknown'}
@@ -221,6 +248,7 @@ function buildFallbackReply({ userText, lead, retrievedDocs, settings, askedAvai
 
 function detectPromptedField(replyText, nextQ) {
   const lower = String(replyText || '').toLowerCase();
+  if (/what (?:type|kind) of mobile stand|looking for/i.test(lower)) return 'userNeeds';
   if (/first[\s-]*time buyer/i.test(lower)) return 'firstTimeBuyer';
   if (/periodical|one[\s-]*time/i.test(lower)) return 'buyingFrequency';
   if (/original equipment|oem|reseller|corporate buyer/i.test(lower)) return 'buyerType';
